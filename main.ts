@@ -1,42 +1,73 @@
-// vacation-emoji-20261128
-// One-emoji entry for the "One Emoji, One Dream Vacation" bounty on make.fun.
-// The program checks the emoji against the bounty rules and writes it
-// to entry.txt inside the output directory.
+// Entry for the make.fun bounty "One Emoji, One Dream Vacation".
+// The script verifies the chosen emoji is exactly one pictographic
+// glyph with no whitespace, then writes it to entry.txt in the
+// output directory.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ENTRY = "🌌";
+// The emoji itself. Chosen by the internal jury; do not edit it.
+const DREAM_EMOJI = "🌌";
 
-const MIN_CHARS = 1;
-const MAX_CHARS = 8;
+const MAX_EMOJI_CHARS = 8;
 
-function fail(message: string): never {
-  throw new Error(`invalid entry: ${message}`);
+function glyphCount(emoji: string): number {
+  return Array.from(emoji).length;
 }
 
-function validateEntry(emoji: string): void {
-  if (emoji.length === 0) fail("entry must not be empty");
-  if (emoji.length > MAX_CHARS) {
-    fail(`entry is ${emoji.length} characters, over the ${MAX_CHARS} limit`);
+function isOneGlyph(emoji: string): boolean {
+  return glyphCount(emoji) === 1;
+}
+
+function isPictographic(emoji: string): boolean {
+  return /\p{Extended_Pictographic}/u.test(emoji);
+}
+
+function hasWhitespace(emoji: string): boolean {
+  return /\s/.test(emoji);
+}
+
+function checkEmoji(emoji: string): void {
+  if (emoji.length === 0) {
+    throw new Error("entry must not be empty");
   }
-  if (emoji !== emoji.trim()) fail("entry must not start or end with whitespace");
-  if (/\s/.test(emoji)) fail("entry must be exactly one emoji, with no spaces");
-  if (Array.from(emoji).length !== 1) {
-    fail("entry must be exactly one emoji, not several characters");
+  if (emoji.length > MAX_EMOJI_CHARS) {
+    throw new Error(
+      `entry is ${emoji.length} characters, over the ${MAX_EMOJI_CHARS} limit`,
+    );
   }
-  if (!/\p{Extended_Pictographic}/u.test(emoji)) {
-    fail("entry must be a single emoji");
+  if (emoji.trim() !== emoji) {
+    throw new Error("entry must not start or end with whitespace");
   }
+  if (hasWhitespace(emoji)) {
+    throw new Error("entry must be exactly one emoji, with no spaces");
+  }
+  if (!isOneGlyph(emoji)) {
+    throw new Error("entry must be exactly one emoji, not several characters");
+  }
+  if (!isPictographic(emoji)) {
+    throw new Error("entry must be a single emoji");
+  }
+}
+
+function outputFolder(): string {
+  return process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+}
+
+function storeEntry(emoji: string): string {
+  const folder = outputFolder();
+  mkdirSync(folder, { recursive: true });
+  const target = join(folder, "entry.txt");
+  writeFileSync(target, `${emoji}\n`, "utf8");
+  return target;
 }
 
 function main(): void {
-  validateEntry(ENTRY);
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  mkdirSync(outDir, { recursive: true });
-  const target = join(outDir, "entry.txt");
-  writeFileSync(target, `${ENTRY}\n`, "utf8");
-  console.log(`wrote ${ENTRY.length}-character entry to ${target}`);
+  checkEmoji(DREAM_EMOJI);
+  const target = storeEntry(DREAM_EMOJI);
+  console.log(
+    `wrote ${glyphCount(DREAM_EMOJI)}-glyph entry to ${target}`,
+  );
 }
 
 main();
